@@ -1,0 +1,8 @@
+numpy
+pandas
+scipy
+scikit-learn
+timescoring==0.0.6
+pyedflib
+szcore-evaluation==0.0.7
+epilepsy2bids==0.0.7

@@ -1,0 +1,16 @@
+# Modèle ESL (CatBoost)
+numpy
+pandas
+scipy
+mne
+pywavelets
+scikit-learn
+joblib
+catboost
+tqdm
+pyarrow
+
+# LookAroundNet
+torch
+schedulefree
+timescoring

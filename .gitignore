@@ -1,0 +1,48 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# IDE and editors
+.vscode/
+.idea/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+
+# Build and distribution
+build/
+dist/
+*.egg-info/
+
+# data
+data/
+features/
+preprocess/
+
+# prediction 
+/evaluation/results
+
+/evaluation/dianalund_results.ipynb
+/models/catboost_ours/predictions.csv
+/models/lookaroundnet_main/test_scores.csv
