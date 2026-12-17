@@ -153,7 +153,7 @@ The original LookAroundNet checkpoints are not publicly released because they co
 
 To protect patient privacy and prevent unauthorized disclosure of dataset-specific information, these checkpoints are excluded from this repository.
 
-To support reproducibility, we provide the model architecture, training pipeline, hyperparameters, and evaluation code. Researchers with authorized access to TUSZ can independently reproduce the trained models by following the instructions in Step 2.
+To support reproducibility, we provide the model architecture, training pipeline, hyperparameters, and evaluation code. Researchers with authorized access to TUSZ can independently reproduce the trained models by following the instructions in Step 2. The modified LookAroundNet checkpoints are also not publicly released. To reproduce the modified model, follow Step 3.
 
 
 ## Third-party code and references
