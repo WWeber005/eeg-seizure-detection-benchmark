@@ -173,6 +173,9 @@ To support reproducibility, we provide the model architecture, training pipeline
   ICML 2026, PMLR 306.
 - **CatBoost**: Prokhorenkova L. et al., *CatBoost: unbiased boosting with categorical features*, NeurIPS 2018.
 - **TUSZ**: Shah V. et al., Frontiers in Neuroinformatics 12:83 (2018).
+- **Modified third-party files:** `preprocess_TUHEEGSeizure.py` (added a `--workers` option for parallel preprocessing) and `lookaroundnet-main/run.py` (settings read from
+  the `BIDS`, `OUT`, `EPOCHS` and `ACCUM_STEPS` environment variables, and gradient accumulation). All other files in the authors' folders are unchanged, except the new
+  files marked (ours).
 
 **External libraries** :
 
