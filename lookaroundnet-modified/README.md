@@ -1,4 +1,4 @@
-# LookAroundNet
+# LookAroundNet-modified
 
 This repository contains an implementation of [LookAroundNet](https://arxiv.org/abs/2601.06016) and a loss function adapted from [IRENE's `loss.py`](https://github.com/LabRAI/IRENE/blob/main/model/loss.py) to work with the modified LookAroundNet model.
 
@@ -9,33 +9,17 @@ reads the cached train and validation splits, validates each epoch and writes pe
 checkpoints and a training history with validation F1. The historical evaluation code lives
 in `evaluation.py` for future use.
 
-### Audit and scientific behavior
+### What we changed
 
-| Confirmed in the previous implementation | Change |
-| --- | --- |
-| The GPU job ran EDF preprocessing before training. Each split used a separate 16-process pool and fetched results in submission order. All EEG arrays crossed into the parent process and remained resident. | CPU-only jobs use one configurable process pool for all splits. At most twice the worker count is in flight. Workers write their arrays and return metadata as they finish. |
-| The iterable loader ran in the training process. Replicating the iterable across workers would repeat whole sampled epochs. Validation visited every sample index when selecting window starts. | One main-process sampler generates the existing balanced list each epoch. Workers fetch only assigned windows. Validation calculate aligned starts from segment ranges and sort once. |
-| EEG was batched in its preprocessing dtype before being converted for the model. Metrics requested host scalars and lists in every training and validation batch. | Workers send FP32 windows, the dtype already used by the model. The cache retains the original dtype. CUDA transfer uses pinned memory and nonblocking copies by default. The loop transfers classification probabilities and mean loss at epoch boundaries. |
-| The best model weights alone could not resume Schedule-Free training. Split validation checked files and allowed the same patient under different recordings. | Last checkpoints save all training state. CPU preprocessing rejects recordings or BIDS patient identifiers that appear in multiple splits. |
-
-Profiling is needed to find how much time the RCP workload spends on filtering and resampling,
-PVC traffic, page faults, window collation, GPU transfers, temporal attention, graph computation,
-the critic and checkpoint writes. Worker count can be limited by storage bandwidth and system RAM.
-The batch size also determines shared memory, pinned memory and GPU activation requirements.
+- Added the IRENE graph constructor and graph losses to LookAroundNet (see the report, Section III-C).
+- Fixed a shape error in the InfoNCE term of the IRENE loss that blocked training.
+- Split preprocessing (CPU) from training (GPU), with a reusable cache and resumable checkpoints.
 
 The LookAroundNet architecture, IRENE graph constructor, montage, filtering, resampling, labels,
 window sizes and overlap, patient-balanced sampling, validation protocol, optimizer update order,
 loss coefficients, learning rates and the **0.85 threshold** retain the original settings. The code
 defaults are 512 examples per batch and 200 epochs; our reported run used **256 examples per batch**
 (to fit on one 40 GB GPU) and **150 epochs** (`--batch-size 256 --epochs 150`).
-
-The existing loss contains a shape error that blocks training.
-
-- The previous `IRENE_Loss` tried to overwrite the central-patch InfoNCE loss by passing
-  `B × T` adjacency matrices to a bilinear scorer with `B` labels. The duplicate failed at
-  training time. The pipeline uses the existing central slice `A[:, 85:128]` and its one-label
-  calculation. The Donsker–Varadhan estimators, critic updates and loss weights are preserved.
-  The graph loss still uses an exponential of critic scores, which can overflow for large scores.
 
 ### Commands
 
@@ -194,3 +178,13 @@ If you use this code in your work, please cite the following preprint:
   primaryClass = {cs.LG},
   url          = {https://arxiv.org/abs/2601.06016}
 }
+
+
+@misc{li2026irene,
+  title        = {Optimizing EEG Graph Structure for Seizure Detection: An Information Bottleneck and Self-Supervised Learning Approach},
+  author       = {Li, Lincan and Kotoge, Rikuto and Piao, Xihao and Chen, Zheng and Dong, Yushun},
+  year         = {2026},
+  eprint       = {2604.01595},
+  archivePrefix= {arXiv}
+}
+```
