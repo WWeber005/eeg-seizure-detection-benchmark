@@ -33,7 +33,7 @@ described in the report.
 │   └── predict_catboost.py               # (ours) ensemble prediction
 ├── lookaroundnet-main/                   # original LookAroundNet
 │   └── predict_lookaround.py             # (ours) prediction for both LookAroundNet versions
-├── lookaroundnet-modified/               # our modified LookAroundNet (own README, tests, Dockerfile)
+├── lookaroundnet-modified/               # our modified LookAroundNet (own README, Dockerfile)
 ├── evaluation/evaluate_predictions.py    # thresholds, median filter, SzCORE scoring
 └── models/catboost_ours/tune_threshold_simple.py   # selection of the new CatBoost threshold
 ```
@@ -66,11 +66,9 @@ unzip models.zip -d .
 cp feature_cols_base.txt feature_cols_full.txt best_threshold.txt event_params.json models/
 cd ..
 ```
-
 All jobs were run on the EPFL RCP cluster with the Docker images `dockerfile`,
 `evaluation/Dockerfile` and `lookaroundnet-modified/Dockerfile.modified` (built with
-your LDAP `--build-arg`s). Run:ai commands are in `lookaroundnet-modified/README.md`.
-Outside Docker, set first:
+your LDAP `--build-arg`s). Outside Docker, set first:
 
 ```bash
 export ESL_DIR=$PWD/A-Transparent-AI-Assurance-and-Benchmarking-Framework-for-EEG-Seizure-Detection-on-TUSZ-main
@@ -114,7 +112,9 @@ python lookaroundnet-modified/run.py --mode train --device cuda --epochs 150 --b
 
 **4. Predictions on Dianalund.** Checkpoint paths are written in the scripts
 (`--models_dir` in `predict_dianalund_esl.sh`, `ORIGINAL` and `MODIFIED` in
-`predict_dianalund_lookaround.sh`); edit them if your checkpoints are elsewhere.
+`predict_dianalund_lookaround.sh`); edit them to point to your checkpoints, for
+example `models/catboost_ours` for the retrained CatBoost and
+`$CHECKPOINTS/best_model.pt` for the modified LookAroundNet.
 
 ```bash
 BIDS=/ro/szcore/bids/dianalund OUT=/scratch/predictions_dianalund bash predict_dianalund_esl.sh
@@ -136,7 +136,6 @@ python evaluation/evaluate_predictions.py --bids /ro/szcore/bids/dianalund \
 | `catboost_ours` | 0.630 | maximizes window F1 on out-of-fold TUSZ predictions (step 1b) |
 | `lookaroundnet_original`, `lookaroundnet_modified` | 0.85 | LookAroundNet default |
 
-**Tests** (modified LookAroundNet): `python -m unittest discover -s lookaroundnet-modified/tests -v`
 
 ## Pretrained Models
 
