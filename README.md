@@ -1,9 +1,10 @@
-# Benchmarking EEG seizure detectors trained on TUSZ on an independent clinical dataset
+# Do EEG Seizure Detectors Trained on TUSZ Generalize?
 
-**EPFL CS-433 Machine Learning — Project 2 (ML4Science)**, with the Embedded Systems Laboratory (ESL), EPFL.
+*Reproducing Two Recent Models and Testing Them on a Private Clinical Dataset*
 
-**Team:** `Wiliam Weber`, `Lucas Brunschwick`, `Esther Deriaz` · **Report:** `Do EEG Seizure Detectors Trained on TUSZ Generalize?
-Reproducing Two Recent Models and Testing Them on a Private Clinical Dataset` (PDF submitted separately)
+**EPFL CS-433 Machine Learning — Project 2 (ML4Science), Group 03**, hosted by the Embedded Systems Laboratory (ESL), EPFL.
+
+**Team:** William Weber, Esther Deriaz, Lucas Brunschwick (report submitted separately as PDF)
 
 We compare four EEG seizure detectors trained on TUSZ and evaluate them with the
 official [SzCORE](https://pypi.org/project/szcore-evaluation/) framework on Dianalund,
@@ -12,10 +13,10 @@ described in the report.
 
 | Name in the results      | Model                                                     | Trained by |
 | ------------------------ | --------------------------------------------------------- | ---------- |
-| `catboost_authors`       | CatBoost ensemble of Zabihi et al. (50 models)            | Authors    |
-| `catboost_ours`          | Same ensemble and hyperparameters, retrained on TUSZ      | Us         |
-| `lookaroundnet_original` | LookAroundNet                                             | Us         |
-| `lookaroundnet_modified` | LookAroundNet + learned dynamic channel graph (IRENE)             | Us         |
+| `catboost_authors`       | CatBoost of Zabihi et al.: 3 averaged ensembles (base, full, sens), 50 models | Authors (pretrained, used as released) |
+| `catboost_ours`          | Same ensembles and hyperparameters, retrained by us on the BIDS version of TUSZ | Us |
+| `lookaroundnet_original` | LookAroundNet | Us |
+| `lookaroundnet_modified` | LookAroundNet + learned graph constructor of IRENE | Us |
 
 ## Repository structure
 
@@ -34,7 +35,7 @@ described in the report.
 │   └── predict_lookaround.py             # (ours) prediction for both LookAroundNet versions
 ├── lookaroundnet-modified/               # our modified LookAroundNet (own README, tests, Dockerfile)
 ├── evaluation/evaluate_predictions.py    # thresholds, median filter, SzCORE scoring
-└── models/                               # trained checkpoints
+└── models/catboost_ours/tune_threshold_simple.py   # selection of the new CatBoost threshold
 ```
 
 ## Data
@@ -85,18 +86,29 @@ trains 50 models with 10-fold patient-wise CV. Finished steps are skipped on rel
 DATA=/path/to/workdir BIDS=/path/to/tusz_bids WORKERS=16 bash run_esl.sh
 ```
 
-**2. Original LookAroundNet on TUSZ** (GPU). Keeps the epoch with the best validation F1.
+**1b. New CatBoost threshold.** Selects the threshold that maximizes window-level F1 on
+the out-of-fold TUSZ predictions written by step 1 (`predictions.csv`), using the
+precision–recall curve of scikit-learn. Run it from the folder that contains `predictions.csv`:
 
 ```bash
-BIDS=/path/to/tusz_bids OUT=/path/to/lookaround_results bash run_lookaround.sh
+cd /path/to/workdir/models_ours
+python /path/to/repo/models/catboost_ours/tune_threshold_simple.py   # prints threshold 0.63, F1, AUROC
+```
+
+**2. Original LookAroundNet on TUSZ** (GPU). 150 epochs (our compute budget); keeps the
+epoch with the best validation F1.
+
+```bash
+BIDS=/path/to/tusz_bids OUT=/path/to/lookaround_results EPOCHS=150 bash run_lookaround.sh
 ```
 
 **3. Modified LookAroundNet on TUSZ** (CPU preprocessing, then GPU; add `--resume` to continue).
+Batch size 256 instead of 512, so that the model fits on one 40 GB GPU, and 150 epochs.
 
 ```bash
 export BIDS=/path/to/tusz_bids CACHE=/path/to/cache CHECKPOINTS=/path/to/checkpoints
 python lookaroundnet-modified/run.py --mode preprocess --device cpu --cache-dir "$CACHE"
-python lookaroundnet-modified/run.py --mode train --device cuda \
+python lookaroundnet-modified/run.py --mode train --device cuda --epochs 150 --batch-size 256 \
     --cache-dir "$CACHE" --checkpoint-dir "$CHECKPOINTS" --loader-workers 4
 ```
 
@@ -121,7 +133,7 @@ python evaluation/evaluate_predictions.py --bids /ro/szcore/bids/dianalund \
 | Model | Threshold | Origin |
 | --- | --- | --- |
 | `catboost_authors` | 0.44 | authors' `best_threshold.txt` |
-| `catboost_ours` | 0.630 | `<TODO>` |
+| `catboost_ours` | 0.630 | maximizes window F1 on out-of-fold TUSZ predictions (step 1b) |
 | `lookaroundnet_original`, `lookaroundnet_modified` | 0.85 | LookAroundNet default |
 
 **Tests** (modified LookAroundNet): `python -m unittest discover -s lookaroundnet-modified/tests -v`
@@ -142,7 +154,16 @@ python evaluation/evaluate_predictions.py --bids /ro/szcore/bids/dianalund \
   Sci. Rep. 16, 11283 (2026), [doi:10.1038/s41598-026-41358-w](https://doi.org/10.1038/s41598-026-41358-w).
   [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 - **LookAroundNet**: Sverrisson Þ., Guðmundsson S., arXiv:2601.06016 (2026). Apache 2.0.
-- **SzCORE**: Dan J. et al., Epilepsia (2025); packages `szcore-evaluation`, `timescoring`, `epilepsy2bids`.
+- **IRENE** (graph constructor and graph losses of `lookaroundnet-modified/`): Li L., Kotoge R.,
+  Piao X., Chen Z., Dong Y., *Optimizing EEG graph structure for seizure detection: an information
+  bottleneck and self-supervised learning approach*, arXiv:2604.01595 (2026).
+- **SzCORE**: Dan J. et al., *SzCORE: Seizure community open-source research evaluation framework
+  for the validation of electroencephalography-based automated seizure detection algorithms*,
+  Epilepsia 66, 14–24 (2025); packages `szcore-evaluation`, `timescoring`, `epilepsy2bids`.
+- **SzCORE challenge and Dianalund**: Dan J., Shahbazinia A., Kechris C., Atienza D., *Quantifying the
+  generalization gap in seizure detection: a large-scale empirical benchmark via the SzCORE challenge*,
+  ICML 2026, PMLR 306.
+- **CatBoost**: Prokhorenkova L. et al., *CatBoost: unbiased boosting with categorical features*, NeurIPS 2018.
 - **TUSZ**: Shah V. et al., Frontiers in Neuroinformatics 12:83 (2018).
 
 **External libraries** (versions in `requirements.txt`, `evaluation/requirements.txt` and `lookaroundnet-modified/Dockerfile.modified`):
