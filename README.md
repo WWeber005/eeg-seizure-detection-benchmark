@@ -138,14 +138,23 @@ python evaluation/evaluate_predictions.py --bids /ro/szcore/bids/dianalund \
 
 **Tests** (modified LookAroundNet): `python -m unittest discover -s lookaroundnet-modified/tests -v`
 
-## Pretrained models
+## Pretrained Models
 
-| Model | Where |
+| Model | Availability |
 | --- | --- |
-| CatBoost (authors) | The pretrained models are publicly available in the [authors' GitHub repository](https://github.com/Mzabihi/A-Transparent-AI-Assurance-and-Benchmarking-Framework-for-EEG-Seizure-Detection-on-TUSZ); a copy is included as `models.zip` in the authors' folder here |
-| CatBoost (ours) | `models/catboost_ours/` — `<TODO>` |
-| LookAroundNet original | not released (checkpoints contain recording identifiers); retrain with step 2 |
-| LookAroundNet modified | `models/lookaroundnet-modified/` — `<TODO>` |
+| CatBoost (authors) | Publicly available in the [authors' GitHub repository](https://github.com/Mzabihi/A-Transparent-AI-Assurance-and-Benchmarking-Framework-for-EEG-Seizure-Detection-on-TUSZ). A copy is included as `models.zip` in the authors' folder. |
+| CatBoost (ours) | The pretrained models are available in `models/catboost_ours/`. |
+| LookAroundNet (original) | Not publicly released. Retrain using Step 2. |
+| LookAroundNet (modified) | Not publicly released. Retrain with step 3  |
+
+### LookAroundNet Checkpoint Availability
+
+The original LookAroundNet checkpoints are not publicly released because they contain dataset-specific metadata from the Temple University Hospital EEG Seizure Corpus (TUSZ), including pseudonymized patient identifiers, recording identifiers, and dataset split information.
+
+To protect patient privacy and prevent unauthorized disclosure of dataset-specific information, these checkpoints are excluded from this repository.
+
+To support reproducibility, we provide the model architecture, training pipeline, hyperparameters, and evaluation code. Researchers with authorized access to TUSZ can independently reproduce the trained models by following the instructions in Step 2.
+
 
 ## Third-party code and references
 
