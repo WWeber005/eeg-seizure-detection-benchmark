@@ -130,7 +130,7 @@ python evaluation/evaluate_predictions.py --bids /ro/szcore/bids/dianalund \
 
 | Model | Where |
 | --- | --- |
-| CatBoost (authors) | `models.zip` in the authors' folder |
+| CatBoost (authors) | The pretrained models are publicly available in the [authors' GitHub repository](https://github.com/Mzabihi/A-Transparent-AI-Assurance-and-Benchmarking-Framework-for-EEG-Seizure-Detection-on-TUSZ); a copy is included as `models.zip` in the authors' folder here |
 | CatBoost (ours) | `models/catboost_ours/` — `<TODO>` |
 | LookAroundNet original | not released (checkpoints contain recording identifiers); retrain with step 2 |
 | LookAroundNet modified | `models/lookaroundnet-modified/` — `<TODO>` |

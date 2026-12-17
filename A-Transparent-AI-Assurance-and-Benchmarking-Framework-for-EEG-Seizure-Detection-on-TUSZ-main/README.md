@@ -93,7 +93,7 @@ pip install numpy pandas scipy mne pywavelets scikit-learn joblib catboost tqdm 
 
 ---
 
-## Step 0 — Unzip Trained Models
+## Step 0 — Unzip Trained Models (from Authors)
 
 Unzip `models.zip` so it produces a model directory (default expected by `infer.py` is `models/`).
 

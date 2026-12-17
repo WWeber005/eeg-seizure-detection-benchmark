@@ -1,6 +1,6 @@
 # LookAroundNet
 
-This repository contains the code implementation of [LookAroundNet](https://arxiv.org/abs/2601.06016).
+This repository contains an implementation of [LookAroundNet](https://arxiv.org/abs/2601.06016) and a loss function adapted from [IRENE's `loss.py`](https://github.com/LabRAI/IRENE/blob/main/model/loss.py) to work with the modified LookAroundNet model.
 
 ## LookAroundNet-modified on EPFL RCP
 
@@ -147,168 +147,35 @@ python lookaroundnet-modified/run.py --mode train --device cuda \
 
 ### Docker
 
-The dedicated AMD64 image installs PyTorch 2.11 with the CUDA 12.6 runtime and uses
-the same LDAP build arguments as the repository Dockerfile. Get these values from the
-EPFL LDAP configuration. The image copies only the model code and license and runs as
-the LDAP UID/GID. CUDA 12.6 GA pairs with Linux driver 560.28.03 or newer. NVIDIA also
-documents limited CUDA 12.x minor-version compatibility on older 525-series or later
-drivers. Confirm the actual RCP node with `nvidia-smi` and a CUDA smoke test.
-[PyTorch AMD64 wheels](https://download.pytorch.org/whl/cu126/torch/) ·
-[NVIDIA CUDA 12.6 release notes](https://docs.nvidia.com/cuda/archive/12.6.0/cuda-toolkit-release-notes/index.html)
+Build the image from this directory. Set the UID/GID build arguments to values that can
+access your local data and output directories (`1000` is a common Linux default):
 
 ```bash
-export IMAGE=registry.example.org/project/esl-seizure:v5
+docker build -f Dockerfile.modified \
+  --build-arg LDAP_USERNAME=app \
+  --build-arg LDAP_UID=1000 \
+  --build-arg LDAP_GROUPNAME=app \
+  --build-arg LDAP_GID=1000 \
+  -t lookaroundnet-modified .
 
-docker buildx build --platform linux/amd64 --load \
-  --file lookaroundnet-modified/Dockerfile.modified \
-  --build-arg LDAP_USERNAME="${LDAP_USERNAME:?set LDAP_USERNAME}" \
-  --build-arg LDAP_UID="${LDAP_UID:?set LDAP_UID}" \
-  --build-arg LDAP_GROUPNAME="${LDAP_GROUPNAME:?set LDAP_GROUPNAME}" \
-  --build-arg LDAP_GID="${LDAP_GID:?set LDAP_GID}" \
-  --tag "$IMAGE" lookaroundnet-modified
-
-docker run --rm --platform linux/amd64 "$IMAGE" --help
-docker run --rm --platform linux/amd64 --entrypoint python "$IMAGE" \
-  -c 'import os, mne, numpy, pandas, schedulefree, scipy, sklearn, torch; assert os.getuid() != 0; assert torch.rand(2).device.type == "cpu"; print(torch.__version__, torch.version.cuda)'
-
-docker push "$IMAGE"
+docker run --rm lookaroundnet-modified --help
 ```
 
-### Run:ai
-
-The flags below match the installed Run:ai CLI 2.26.75 `runai training submit --help`.
-Use the read-only shared PVC as provided by RCP. The installed CLI documents only
-`claimname` and `path` for `--existing-pvc`. The GPU job mounts scratch only.
-The 32-core and 312 GB CPU settings are requested allocations, subject to admission and
-project quota. The 8 CPU cores and 32–64 GB for GPU training are starting requests.
-The project policy and NVIDIA driver available to this course allocation were not
-queried. [Run:ai CLI reference](https://run-ai-docs.nvidia.com/self-hosted/reference/cli/runai/runai_training_standard_submit) ·
-[EPFL RCP service description](https://www.epfl.ch/research/facilities/rcp/rcp-cluster---service-description/)
-
-**Single job for preprocessing and training**
+To preprocess and train, mount the BIDS dataset read-only and a writable directory for
+the cache and checkpoints. Replace the host paths with your own. GPU access requires a
+Docker installation configured for NVIDIA GPUs.
 
 ```bash
-runai training submit lookaround-full --project course-cs-433-wweber \
-  --image "$IMAGE" --image-pull-policy Always \
-  --image-pull-my-credentials type=dockerRegistry,name=epfl-registry \
-  --gpu-devices-request 1 --cpu-core-request 32 --cpu-core-limit 32 \
-  --cpu-memory-request 312G --cpu-memory-limit 312G --large-shm \
-  --environment-variable "BIDS=$BIDS" \
-  --existing-pvc claimname=course-cs-433-shared-ro,path=/ro \
-  --existing-pvc claimname=course-cs-433-scratch-g03,path=/scratch \
-  --user-group-source fromTheImage --run-as-non-root \
-  --command -- python run.py --mode full --device cuda --workers 32 \
-  --cache-dir "$CACHE" --checkpoint-dir "$CHECKPOINTS" \
-  --loader-workers 4 --prefetch-factor 2 --max-runtime-hours 11.5
+docker run --rm --gpus all \
+  -e BIDS=/data \
+  -v /path/to/bids:/data:ro \
+  -v /path/to/work:/work \
+  lookaroundnet-modified \
+  --mode full --device cuda --workers 8 \
+  --cache-dir /work/cache --checkpoint-dir /work/checkpoints
 ```
 
-To resume, use a new job name and append `--resume` to the Python arguments. Run:ai
-reserves the GPU for the entire job, including the CPU preprocessing stage.
-
-**CPU preprocessing job**
-
-```bash
-runai training submit lookaround-preprocess --project course-cs-433-wweber \
-  --image "$IMAGE" --image-pull-policy Always \
-  --image-pull-my-credentials type=dockerRegistry,name=epfl-registry \
-  --cpu-core-request 32 --cpu-core-limit 32 \
-  --cpu-memory-request 312G --cpu-memory-limit 312G \
-  --environment-variable "BIDS=$BIDS" \
-  --existing-pvc claimname=course-cs-433-shared-ro,path=/ro \
-  --existing-pvc claimname=course-cs-433-scratch-g03,path=/scratch \
-  --user-group-source fromTheImage --run-as-non-root \
-  --command -- python run.py --mode preprocess --device cpu --workers 32 \
-  --cache-dir "$CACHE"
-```
-
-**GPU training job**
-
-```bash
-runai training submit lookaround-train --project course-cs-433-wweber \
-  --image "$IMAGE" --image-pull-policy Always \
-  --image-pull-my-credentials type=dockerRegistry,name=epfl-registry \
-  --gpu-devices-request 1 --cpu-core-request 8 --cpu-core-limit 8 \
-  --cpu-memory-request 32G --cpu-memory-limit 64G --large-shm \
-  --existing-pvc claimname=course-cs-433-scratch-g03,path=/scratch \
-  --user-group-source fromTheImage --run-as-non-root \
-  --command -- python run.py --mode train --device cuda \
-  --cache-dir "$CACHE" --checkpoint-dir "$CHECKPOINTS" \
-  --loader-workers 4 --prefetch-factor 2 --max-runtime-hours 11.5
-```
-
-For a continuation job use an available job name and append
-`--resume "$CHECKPOINTS/last_checkpoint.pt"` to the Python arguments.
-
-### Reproduce the tests and benchmark on RCP
-
-```bash
-python -m unittest discover -s lookaroundnet-modified/tests -v
-
-for workers in 1 8 16 24 32; do
-  /usr/bin/time -v python lookaroundnet-modified/run.py --mode preprocess --device cpu \
-    --cache-dir "${CACHE}-benchmark-${workers}" --workers "$workers"
-done
-
-for workers in 0 2 4 8; do
-  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-    PYTHONPATH=lookaroundnet-modified /usr/bin/time -v python -c '
-import sys
-from pathlib import Path
-from cache import load_cached_splits
-from run import default_config
-from training import benchmark_loader, select_device
-
-if __name__ == "__main__":
-    config = default_config()
-    data, _ = load_cached_splits(Path(sys.argv[1]), config, ("train",))
-    options = {"workers": int(sys.argv[2]), "pin_memory": True}
-    benchmark_loader(data["train"], config, select_device("cuda"), options, 100)
-' "$CACHE" "$workers"
-done
-
-python lookaroundnet-modified/run.py --mode train --device cuda \
-  --cache-dir "$CACHE" --checkpoint-dir "${CHECKPOINTS}-benchmark" \
-  --loader-workers 4 --prefetch-factor 2 --epochs 1 --max-runtime-hours 11.5
-```
-
-Use distinct empty benchmark caches for fresh preprocessing measurements. A larger corpus is
-needed to separate steady-state throughput from worker startup. CPU-stage logs include
-recordings per minute, worker CPU time and peak RSS of the parent and largest worker. Use the
-pod's cgroup memory and CPU metrics for aggregate usage. The loader logs cache validation time,
-batch rate and startup cost. The training run logs peak allocated and reserved CUDA memory,
-batches per second and train and validation times. Sample GPU utilization in the pod with
-`nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv -l 1`.
-
-At about 60,000 windows per epoch and batch size 512 there are about 118 training batches per
-epoch. Completing 200 epochs in 11.5 hours requires at most **207 seconds per epoch** including
-validation and checkpoints, or under **1.75 seconds per batch** before the other costs.
-The input batch alone is 360 MiB in FP32 and the 384-wide temporal feed-forward intermediate
-is about 2.8 GiB. A single GPU's VRAM fit requires a real forward and backward run.
-A higher-memory GPU preserves the batch and objective. Optional AMP needs a reproducibility
-check. Reducing the batch size changes the pool of negative samples and the number of optimizer
-updates. Gradient accumulation across smaller lots would also need an explicit design for
-the critic and information terms to reproduce full-batch behavior.
-
-### Local validation results
-
-The CPU suite covers preprocessing equivalence, cache repair and patient split checks,
-validation order, seeded sampling with persistent workers, FP32 optimizer updates and
-epoch-exact resumption. The following historical loader measurements used only training
-windows on macOS ARM64 with 10 logical CPUs and PyTorch 2.11.0.
-
-The loader timings used 32 CPU batches of 8 windows with the production window
-shape. Reading and validating the 12 training recording headers took 0.01–0.02 seconds.
-The throughput after the first batch includes prefetched batches.
-
-| Loader workers | Batches/s including startup | Batches/s after first batch |
-| ---: | ---: | ---: |
-| 0 | 271.54 | 337.68 |
-| 2 | 32.78 | 468.47 |
-| 4 | 31.15 | 636.13 |
-| 8 | 22.33 | 667.27 |
-
-These timings include small fixtures and local storage. CUDA, AMP, the Docker build,
-GPU VRAM at batch size 512 and throughput on the full RCP corpus remain unverified.
+For CPU-only preprocessing, omit `--gpus all` and use `--mode preprocess --device cpu`.
 
 ## Citation
 
