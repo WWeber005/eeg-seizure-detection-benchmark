@@ -25,8 +25,9 @@ The batch size also determines shared memory, pinned memory and GPU activation r
 
 The LookAroundNet architecture, IRENE graph constructor, montage, filtering, resampling, labels,
 window sizes and overlap, patient-balanced sampling, validation protocol, optimizer update order,
-loss coefficients, learning rates, **512 examples per batch**, **200 epochs** and **0.85 threshold**
-retain the local baseline settings.
+loss coefficients, learning rates and the **0.85 threshold** retain the original settings. The code
+defaults are 512 examples per batch and 200 epochs; our reported run used **256 examples per batch**
+(to fit on one 40 GB GPU) and **150 epochs** (`--batch-size 256 --epochs 150`).
 
 The existing loss contains a shape error that blocks training.
 
@@ -51,7 +52,7 @@ paths in `manifest.json` under `split_membership`. Only train and validation rec
 cached arrays.
 
 ```bash
-export BIDS=/ro/szcore/bids/
+export BIDS=/ro/szcore/bids/tuh
 export CACHE=/scratch/ml4science/lookaroundnet/cache
 export CHECKPOINTS=/scratch/ml4science/lookaroundnet-modified/checkpoints
 ```
@@ -78,7 +79,7 @@ explicit checkpoint path. Existing valid cache entries are reused in either case
 **Train on one GPU**
 
 ```bash
-python lookaroundnet-modified/run.py --mode train --device cuda \
+python lookaroundnet-modified/run.py --mode train --device cuda --epochs 150 --batch-size 256 \
   --cache-dir "$CACHE" --checkpoint-dir "$CHECKPOINTS" \
   --loader-workers 4 --prefetch-factor 2 --max-runtime-hours 11.5
 ```
