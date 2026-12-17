@@ -1,6 +1,6 @@
-# Do EEG Seizure Detectors Trained on TUSZ Generalize?
+# Beyond TUSZ: External Evaluation of EEG Seizure Detectors
 
-*Reproducing Two Recent Models and Testing Them on a Private Clinical Dataset*
+*Reproducing CatBoost and LookAroundNet and Testing Them on a Private Long-Term EEG Dataset*
 
 **EPFL CS-433 Machine Learning — Project 2 (ML4Science), Group 03**, hosted by the Embedded Systems Laboratory (ESL), EPFL.
 
@@ -96,12 +96,12 @@ python /path/to/repo/models/catboost_ours/tune_threshold_simple.py   # prints th
 ```
 
 **2. Original LookAroundNet on TUSZ** (GPU). 150 epochs (our compute budget); keeps the
-epoch with the best validation F1.
+epoch with the best validation F1. Batch size 512, processed as two accumulated
+half-batches of 256 to fit on one 40 GB GPU.
 
 ```bash
-BIDS=/path/to/tusz_bids OUT=/path/to/lookaround_results EPOCHS=150 bash run_lookaround.sh
+BIDS=/path/to/tusz_bids OUT=/path/to/lookaround_results EPOCHS=150 ACCUM_STEPS=2 bash run_lookaround.sh
 ```
-
 **3. Modified LookAroundNet on TUSZ** (CPU preprocessing, then GPU; add `--resume` to continue).
 Batch size 256 instead of 512, so that the model fits on one 40 GB GPU, and 150 epochs.
 
@@ -175,7 +175,7 @@ To support reproducibility, we provide the model architecture, training pipeline
 - **CatBoost**: Prokhorenkova L. et al., *CatBoost: unbiased boosting with categorical features*, NeurIPS 2018.
 - **TUSZ**: Shah V. et al., Frontiers in Neuroinformatics 12:83 (2018).
 
-**External libraries** (versions in `requirements.txt`, `evaluation/requirements.txt` and `lookaroundnet-modified/Dockerfile.modified`):
+**External libraries** :
 
 | Library | Used for |
 | --- | --- |
